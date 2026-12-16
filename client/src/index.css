@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --text-xs: 0.6875rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.125rem;
+  --text-2xl: 1.25rem;
+  --text-3xl: 1.5rem;
+}
+
+@layer base {
+  body {
+    font-size: var(--text-base);
+    line-height: 1.5;
+  }
+}
+
+.campus-loading-track {
+  position: relative;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgb(244 63 94 / 20%);
+}
+
+.campus-loading-indicator {
+  position: absolute;
+  width: 35%;
+  height: 100%;
+  border-radius: inherit;
+  background: rgb(244 63 94);
+  animation: campus-loading-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes campus-loading-slide {
+  from {
+    transform: translateX(-110%);
+  }
+
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .campus-loading-indicator {
+    animation: none;
+    transform: translateX(90%);
+  }
+}

@@ -136,6 +136,75 @@ exports.listManagedAccounts = async (req, res) => {
   }
 };
 
+exports.getManagedAccountIdCard = async (req, res) => {
+  const userId = String(req.params.id || '');
+  const reason = String(req.body?.reason || '').trim();
+
+  if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(userId)) {
+    return sendError(res, 400, 'A valid account ID is required');
+  }
+  if (!reason) {
+    return sendError(res, 400, 'A reason is required to view a student ID');
+  }
+  if (reason.length > 500) {
+    return sendError(res, 400, 'The reason is too long');
+  }
+
+  try {
+    const supabase = getSupabaseAdmin();
+    const { data: submission, error: submissionError } = await supabase
+      .from('student_verification_submissions')
+      .select('id, object_path, status, submitted_at')
+      .eq('user_id', userId)
+      .order('submitted_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (submissionError) throw submissionError;
+    if (!submission) {
+      return sendError(res, 404, 'This account has no submitted student ID');
+    }
+
+    const { data, error: signedUrlError } = await supabase
+      .storage
+      .from('student-id-cards')
+      .createSignedUrl(submission.object_path, 60);
+    if (signedUrlError) throw signedUrlError;
+
+    const [{ error: sensitiveAuditError }, { error: ownerAuditError }] = await Promise.all([
+      supabase
+        .from('sensitive_document_access_logs')
+        .insert({
+          submission_id: submission.id,
+          actor_user_id: req.user.id,
+          action: 'admin_preview_requested',
+        }),
+      recordAction(
+        supabase,
+        'id_card_viewed',
+        req.user.id,
+        userId,
+        reason
+      ),
+    ]);
+    if (sensitiveAuditError) throw sensitiveAuditError;
+    if (ownerAuditError) throw ownerAuditError;
+
+    return res.json({
+      success: true,
+      data: {
+        previewUrl: data.signedUrl,
+        expiresInSeconds: 60,
+        submissionStatus: submission.status,
+        submittedAt: submission.submitted_at,
+      },
+    });
+  } catch (error) {
+    console.error('Unable to load account student ID', error);
+    return sendError(res, 503, 'Student ID could not be opened');
+  }
+};
+
 exports.changeManagedAccountRole = async (req, res) => {
   const userId = String(req.params.id || '');
   const role = String(req.body?.role || '');

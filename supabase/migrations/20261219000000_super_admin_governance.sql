@@ -35,7 +35,8 @@ create table public.super_admin_audit (
       'account_unsuspended',
       'password_reset_sent',
       'role_granted',
-      'role_revoked'
+      'role_revoked',
+      'id_card_viewed'
     )),
   reason text check (reason is null or char_length(reason) <= 500),
   created_at timestamptz not null default now()
@@ -48,6 +49,13 @@ alter table public.super_admin_audit enable row level security;
 revoke all on public.super_admin_audit from public, anon, authenticated;
 grant select, insert on public.super_admin_audit to service_role;
 grant usage, select on sequence public.super_admin_audit_id_seq to service_role;
+
+alter table public.sensitive_document_access_logs
+  drop constraint if exists sensitive_document_access_logs_action_check;
+
+alter table public.sensitive_document_access_logs
+  add constraint sensitive_document_access_logs_action_check
+  check (action in ('preview_requested', 'admin_preview_requested', 'verified', 'rejected'));
 
 create function public.bootstrap_super_admin(p_user_id uuid, p_reason text default 'Initial owner bootstrap')
 returns void

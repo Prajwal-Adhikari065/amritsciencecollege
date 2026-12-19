@@ -6,6 +6,7 @@ import {
   changeSuperAdminAccountRole,
   updateSuperAdminAccountSuspension,
   sendSuperAdminPasswordReset,
+  getSuperAdminAccountIdCard,
 } from '../services/campusApi'
 import LoadingScreen from '../components/LoadingScreen'
 
@@ -21,6 +22,8 @@ const SuperAdminPage = () => {
   const [message, setMessage] = useState('')
   const [roleConfirmation, setRoleConfirmation] = useState(null)
   const [resetConfirmation, setResetConfirmation] = useState(null)
+  const [idCardConfirmation, setIdCardConfirmation] = useState(null)
+  const [idCardPreview, setIdCardPreview] = useState(null)
   const [confirmationText, setConfirmationText] = useState('')
   const [confirmationReason, setConfirmationReason] = useState('')
 
@@ -129,6 +132,44 @@ const SuperAdminPage = () => {
     setResetConfirmation(account)
     setConfirmationText('')
     setError('')
+  }
+
+  const openIdCardConfirmation = (account) => {
+    setIdCardConfirmation(account)
+    setConfirmationText('')
+    setConfirmationReason('')
+    setError('')
+  }
+
+  const openIdCard = async () => {
+    if (!idCardConfirmation) return
+    if (confirmationText.trim() !== 'View ID Card') {
+      setError('Type exactly: View ID Card')
+      return
+    }
+    if (!confirmationReason.trim()) {
+      setError('Enter a reason for viewing this student ID.')
+      return
+    }
+
+    setBusyId(idCardConfirmation.id)
+    setError('')
+    try {
+      const preview = await getSuperAdminAccountIdCard(idCardConfirmation.id, {
+        reason: confirmationReason.trim(),
+      })
+      setIdCardPreview({
+        account: idCardConfirmation,
+        ...preview,
+      })
+      setIdCardConfirmation(null)
+      setConfirmationText('')
+      setConfirmationReason('')
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setBusyId('')
+    }
   }
 
   const sendPasswordReset = async () => {
@@ -268,6 +309,9 @@ const SuperAdminPage = () => {
                       </button>
                       <button type="button" disabled={busyId === account.id || !account.email} onClick={() => openPasswordResetConfirmation(account)} className="rounded-lg border px-2 py-1 text-xs disabled:opacity-50">
                         Password reset
+                      </button>
+                      <button type="button" disabled={busyId === account.id} onClick={() => openIdCardConfirmation(account)} className="rounded-lg border border-amber-300 px-2 py-1 text-xs text-amber-800 hover:bg-amber-50 disabled:opacity-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950">
+                        View ID card
                       </button>
                     </div>
                   </td>
@@ -422,6 +466,121 @@ const SuperAdminPage = () => {
                   {busyId === resetConfirmation.id ? 'Sending…' : 'Send reset email'}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {idCardConfirmation && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="id-card-confirmation-title"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !busyId) setIdCardConfirmation(null)
+          }}
+        >
+          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl dark:bg-zinc-950">
+            <p className="text-sm font-medium text-amber-700 dark:text-amber-300">Sensitive legal/owner access</p>
+            <h2 id="id-card-confirmation-title" className="mt-1 text-xl font-bold">
+              Confirm student ID view
+            </h2>
+            <p className="mt-2 text-sm text-zinc-500">
+              Account: {idCardConfirmation.email || idCardConfirmation.displayName || idCardConfirmation.id}
+            </p>
+
+            <div className="mt-5 space-y-4">
+              <label className="block space-y-1.5">
+                <span className="text-sm font-medium">Type: View ID Card</span>
+                <input
+                  value={confirmationText}
+                  onChange={(event) => setConfirmationText(event.target.value)}
+                  autoComplete="off"
+                  placeholder="View ID Card"
+                  className="w-full rounded-xl bg-zinc-100 px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 dark:bg-zinc-900"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-sm font-medium">Reason for viewing</span>
+                <textarea
+                  value={confirmationReason}
+                  onChange={(event) => setConfirmationReason(event.target.value)}
+                  rows={3}
+                  maxLength={500}
+                  placeholder="Legal request, incident, appeal, or other documented reason"
+                  className="w-full resize-y rounded-xl bg-zinc-100 px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 dark:bg-zinc-900"
+                />
+                <span className="text-xs text-zinc-500">{confirmationReason.length}/500</span>
+              </label>
+
+              {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIdCardConfirmation(null)
+                    setConfirmationText('')
+                    setConfirmationReason('')
+                    setError('')
+                  }}
+                  disabled={busyId === idCardConfirmation.id}
+                  className="rounded-xl px-4 py-2.5 text-sm font-medium text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={openIdCard}
+                  disabled={busyId === idCardConfirmation.id}
+                  className="rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                >
+                  {busyId === idCardConfirmation.id ? 'Opening…' : 'Open student ID'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {idCardPreview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="id-card-preview-title"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setIdCardPreview(null)
+          }}
+        >
+          <div className="max-h-[90vh] w-full max-w-4xl overflow-auto rounded-2xl bg-white p-4 shadow-xl dark:bg-zinc-950">
+            <div className="mb-3 flex items-start justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-amber-700 dark:text-amber-300">Sensitive document</p>
+                <h2 id="id-card-preview-title" className="text-lg font-bold">
+                  {idCardPreview.account.email || idCardPreview.account.displayName || 'Student ID'}
+                </h2>
+                <p className="mt-1 text-xs text-zinc-500">
+                  Status: {idCardPreview.submissionStatus || 'unknown'} · Access URL expires in 60 seconds
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIdCardPreview(null)}
+                className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900"
+              >
+                Close
+              </button>
+            </div>
+            <div className="rounded-xl bg-zinc-100 p-3 dark:bg-zinc-900">
+              <img
+                src={idCardPreview.previewUrl}
+                alt="Student ID card"
+                referrerPolicy="no-referrer"
+                className="mx-auto max-h-[70vh] max-w-full object-contain"
+              />
             </div>
           </div>
         </div>

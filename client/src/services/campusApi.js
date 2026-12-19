@@ -418,3 +418,7 @@ export const sendSuperAdminPasswordReset = (id, options) => request(
   `/admin/super/accounts/${encodeURIComponent(id)}/password-reset`,
   { method: 'POST', ...options }
 )
+export const getSuperAdminAccountIdCard = (id, body, options) => request(
+  `/admin/super/accounts/${encodeURIComponent(id)}/id-card`,
+  { method: 'POST', body: JSON.stringify(body), ...options }
+)

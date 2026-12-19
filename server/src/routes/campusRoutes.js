@@ -63,6 +63,7 @@ const {
 const {
   getSuperAdminDashboard,
   listManagedAccounts,
+  getManagedAccountIdCard,
   changeManagedAccountRole,
   updateManagedAccountSuspension,
   sendManagedAccountPasswordReset,
@@ -174,6 +175,7 @@ router.patch('/admin/post-reports/:id', writeLimiter, requirePermission('review_
 // Super-admin operations
 router.get('/admin/super/dashboard', requirePermission('manage_roles'), getSuperAdminDashboard);
 router.get('/admin/super/accounts', requirePermission('manage_roles'), listManagedAccounts);
+router.post('/admin/super/accounts/:id/id-card', writeLimiter, requirePermission('manage_roles'), getManagedAccountIdCard);
 router.patch('/admin/super/accounts/:id/role', writeLimiter, requirePermission('manage_roles'), changeManagedAccountRole);
 router.patch('/admin/super/accounts/:id/suspension', writeLimiter, requirePermission('manage_roles'), updateManagedAccountSuspension);
 router.post('/admin/super/accounts/:id/password-reset', writeLimiter, requirePermission('manage_roles'), sendManagedAccountPasswordReset);

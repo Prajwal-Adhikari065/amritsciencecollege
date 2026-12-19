@@ -619,3 +619,12 @@ recorded below.
   relationship rows and counting them in the API process.
 - Supabase must allow
   `https://amritsciencecollege.onrender.com/reset-password` in Redirect URLs.
+
+## Verified student ID lookup
+
+- Added a super-admin-only `View ID card` action to account management.
+- Viewing a card requires typing `View ID Card` and providing a reason.
+- The backend loads the user's latest submitted ID regardless of verification
+  status, creates a 60-second signed URL, and records the access in both
+  sensitive-document access logs and the owner audit log.
+- The signed URL is not stored permanently or exposed in account listings.

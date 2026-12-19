@@ -597,5 +597,15 @@ recorded below.
 - Password updates call `supabase.auth.updateUser`, sign the recovery session
   out, and return the user to `/login`.
 - Regular users also have a `Forgot password?` flow on `/login`.
+
+## Navigation performance adjustments
+
+- Reduced the route progress indicator's artificial completion delay from
+  650 ms to 180 ms.
+- Changed the Explore page to render immediately and show per-data loading
+  states instead of replacing the route with a full-screen loading screen.
+- Existing 30-second session caching continues to make previously loaded pages
+  immediate for the rest of that cache period.
+- 34 server tests and the frontend production build pass after these changes.
 - Supabase must allow
   `https://amritsciencecollege.onrender.com/reset-password` in Redirect URLs.

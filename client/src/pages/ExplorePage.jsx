@@ -5,7 +5,6 @@ import {
   getExploreItems,
   getPosts,
 } from '../services/campusApi'
-import LoadingScreen from '../components/LoadingScreen'
 
 const shufflePosts = (items) => {
   const shuffled = [...items]
@@ -63,8 +62,6 @@ const ExplorePage = () => {
   }
 
   const handleShuffle = () => setPosts((current) => shufflePosts(current))
-
-  if (postsLoading || itemsLoading) return <LoadingScreen />
 
   return (
     <div className="space-y-5">

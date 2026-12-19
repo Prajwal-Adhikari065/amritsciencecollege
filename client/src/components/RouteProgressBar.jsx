@@ -21,8 +21,8 @@ const RouteProgressBar = () => {
     const finishTimer = window.setTimeout(() => {
       window.clearInterval(progressTimer)
       setProgress(100)
-      hideTimer = window.setTimeout(() => setVisible(false), 180)
-    }, 650)
+      hideTimer = window.setTimeout(() => setVisible(false), 100)
+    }, 180)
 
     return () => {
       window.clearInterval(progressTimer)

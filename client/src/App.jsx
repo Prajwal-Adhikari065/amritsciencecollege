@@ -26,6 +26,7 @@ const App = () => {
       <Routes>
         {/* Auth Route */}
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/reset-password" element={<LoginPage />} />
         <Route element={<RequireAuth />}>
           <Route path="/verify-student" element={<StudentVerificationPage />} />
           <Route element={<RequireVerificationReviewer />}>

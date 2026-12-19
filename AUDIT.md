@@ -565,3 +565,14 @@ recorded below.
   account-control endpoints, role RPC integration, or audit handling.
 - The live migration and one-time owner bootstrap still require Supabase
   execution before the panel can display or manage accounts.
+
+## Password recovery fix
+
+- Password-reset emails now redirect to `/reset-password` instead of `/login`.
+- The login page detects Supabase `PASSWORD_RECOVERY` sessions and renders a
+  new-password form.
+- Password updates call `supabase.auth.updateUser`, sign the recovery session
+  out, and return the user to `/login`.
+- Regular users also have a `Forgot password?` flow on `/login`.
+- Supabase must allow
+  `https://amritsciencecollege.onrender.com/reset-password` in Redirect URLs.

@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
 const getAppUrl = () => {
@@ -9,11 +9,37 @@ const getAppUrl = () => {
 
 const LoginPage = () => {
   const navigate = useNavigate()
-  const [mode, setMode] = useState('login')
+  const location = useLocation()
+  const isRecoveryRoute = location.pathname === '/reset-password'
+  const [mode, setMode] = useState(isRecoveryRoute ? 'reset' : 'login')
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    if (!supabase) return undefined
+
+    let active = true
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (active && event === 'PASSWORD_RECOVERY') setMode('reset')
+    })
+
+    if (isRecoveryRoute) setMode('reset')
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [isRecoveryRoute])
+
+  const sendPasswordReset = async (email) => {
+    if (!supabase) throw new Error('Supabase is not configured.')
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${getAppUrl()}/reset-password`,
+    })
+    if (error) throw error
+    setMessage('Password reset email sent. Check your inbox.')
+  }
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -30,6 +56,28 @@ const LoginPage = () => {
     setMessage('')
 
     try {
+      if (mode === 'reset') {
+        const newPassword = password
+        if (newPassword.length < 8) {
+          throw new Error('Your new password must be at least 8 characters.')
+        }
+        const { error: updateError } = await supabase.auth.updateUser({
+          password: newPassword,
+        })
+        if (updateError) throw updateError
+        await supabase.auth.signOut()
+        setMessage('Password updated. Sign in with your new password.')
+        navigate('/login', { replace: true })
+        return
+      }
+
+      if (mode === 'forgot') {
+        if (!email) throw new Error('Enter your email address.')
+        await sendPasswordReset(email)
+        setMode('login')
+        return
+      }
+
       if (mode === 'signup') {
         const { data, error: signUpError } = await supabase.auth.signUp({
           email,
@@ -67,7 +115,11 @@ const LoginPage = () => {
           Amrit Campus
         </h1>
         <p className="mt-2 text-center text-sm text-zinc-500 dark:text-zinc-400">
-          Create an account to join the campus community. ASCOL ID verification is required before you can post.
+          {mode === 'reset'
+            ? 'Choose a new password for your account.'
+            : mode === 'forgot'
+              ? 'Enter your email to receive a password reset link.'
+              : 'Create an account to join the campus community. ASCOL ID verification is required before you can post.'}
         </p>
 
         {!isSupabaseConfigured ? (
@@ -78,31 +130,33 @@ const LoginPage = () => {
           </div>
         ) : (
           <>
-            <div className="mt-6 grid grid-cols-2 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-900">
-              {[
-                ['login', 'Sign in'],
-                ['signup', 'Create account'],
-              ].map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => {
-                    setMode(value)
-                    setShowPassword(false)
-                    setError('')
-                    setMessage('')
-                  }}
-                  className={`rounded-lg px-3 py-2 text-sm font-medium ${
-                    mode === value
-                      ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-white'
-                      : 'text-zinc-500 dark:text-zinc-400'
-                  }`}
-                  aria-pressed={mode === value}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            {mode !== 'reset' && mode !== 'forgot' && (
+              <div className="mt-6 grid grid-cols-2 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-900">
+                {[
+                  ['login', 'Sign in'],
+                  ['signup', 'Create account'],
+                ].map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => {
+                      setMode(value)
+                      setShowPassword(false)
+                      setError('')
+                      setMessage('')
+                    }}
+                    className={`rounded-lg px-3 py-2 text-sm font-medium ${
+                      mode === value
+                        ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-white'
+                        : 'text-zinc-500 dark:text-zinc-400'
+                    }`}
+                    aria-pressed={mode === value}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} className="mt-5 space-y-4">
               {mode === 'signup' && (
@@ -118,18 +172,21 @@ const LoginPage = () => {
                   />
                 </label>
               )}
-              <label className="block space-y-1">
-                <span className="text-sm font-medium">Email</span>
-                <input
-                  name="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  className="w-full rounded-xl bg-zinc-100 p-3 text-sm text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500"
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-sm font-medium">Password</span>
+              {mode !== 'reset' && (
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium">Email</span>
+                  <input
+                    name="email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    className="w-full rounded-xl bg-zinc-100 p-3 text-sm text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+                  />
+                </label>
+              )}
+              {mode !== 'forgot' && (
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium">{mode === 'reset' ? 'New password' : 'Password'}</span>
                 <span className="relative block">
                   <input
                     id="account-password"
@@ -137,7 +194,7 @@ const LoginPage = () => {
                     type={showPassword ? 'text' : 'password'}
                     required
                     minLength={8}
-                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                    autoComplete={mode === 'signup' || mode === 'reset' ? 'new-password' : 'current-password'}
                     className="w-full rounded-xl bg-zinc-100 p-3 pr-12 text-sm text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500"
                   />
                   <button
@@ -175,15 +232,51 @@ const LoginPage = () => {
                     </svg>
                   </button>
                 </span>
-              </label>
+                </label>
+              )}
               {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
               {message && <p role="status" className="text-sm text-green-700 dark:text-green-400">{message}</p>}
+              {mode === 'login' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('forgot')
+                    setError('')
+                    setMessage('')
+                  }}
+                  className="text-sm font-medium text-rose-600 hover:underline"
+                >
+                  Forgot password?
+                </button>
+              )}
+              {(mode === 'forgot' || mode === 'reset') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('login')
+                    setError('')
+                    setMessage('')
+                    navigate('/login', { replace: true })
+                  }}
+                  className="text-sm font-medium text-zinc-500 hover:underline"
+                >
+                  Back to sign in
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={busy}
                 className="w-full rounded-xl bg-rose-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-rose-600 disabled:opacity-50"
               >
-                {busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}
+                {busy
+                  ? 'Please wait…'
+                  : mode === 'signup'
+                    ? 'Create account'
+                    : mode === 'forgot'
+                      ? 'Send reset email'
+                      : mode === 'reset'
+                        ? 'Update password'
+                        : 'Sign in'}
               </button>
             </form>
           </>

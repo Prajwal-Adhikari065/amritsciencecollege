@@ -245,7 +245,7 @@ exports.sendManagedAccountPasswordReset = async (req, res) => {
       .replace(/\/$/, '');
     const { error: resetError } = await req.supabaseUserClient.auth.resetPasswordForEmail(
       authResult.user.email,
-      appUrl ? { redirectTo: `${appUrl}/login` } : undefined
+      appUrl ? { redirectTo: `${appUrl}/reset-password` } : undefined
     );
     if (resetError) throw resetError;
 

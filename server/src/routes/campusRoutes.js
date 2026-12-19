@@ -5,7 +5,7 @@ const router = express.Router();
 const createAggregateMemoryStorage = require('../middleware/aggregateMemoryStorage');
 const {
   requireAuthenticatedUser,
-  requireRole,
+  requirePermission,
   requireVerifiedStudent,
 } = require('../middleware/authz');
 const {
@@ -60,6 +60,13 @@ const {
   getSavedPosts,
   updateProfile
 } = require('../controllers/campusController');
+const {
+  getSuperAdminDashboard,
+  listManagedAccounts,
+  changeManagedAccountRole,
+  updateManagedAccountSuspension,
+  sendManagedAccountPasswordReset,
+} = require('../controllers/superAdminController');
 
 const writeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -161,14 +168,21 @@ router.put('/users/:id/follow', writeLimiter, requireAuthenticatedUser, setFollo
 router.put('/users/:id/favorite', writeLimiter, requireAuthenticatedUser, setFavorite);
 
 // Reports are restricted to administrators and verification reviewers.
-router.get('/admin/post-reports', requireRole('admin', 'verification_reviewer'), getPostReports);
-router.patch('/admin/post-reports/:id', writeLimiter, requireRole('admin', 'verification_reviewer'), resolvePostReport);
+router.get('/admin/post-reports', requirePermission('review_reports'), getPostReports);
+router.patch('/admin/post-reports/:id', writeLimiter, requirePermission('review_reports'), resolvePostReport);
+
+// Super-admin operations
+router.get('/admin/super/dashboard', requirePermission('manage_roles'), getSuperAdminDashboard);
+router.get('/admin/super/accounts', requirePermission('manage_roles'), listManagedAccounts);
+router.patch('/admin/super/accounts/:id/role', writeLimiter, requirePermission('manage_roles'), changeManagedAccountRole);
+router.patch('/admin/super/accounts/:id/suspension', writeLimiter, requirePermission('manage_roles'), updateManagedAccountSuspension);
+router.post('/admin/super/accounts/:id/password-reset', writeLimiter, requirePermission('manage_roles'), sendManagedAccountPasswordReset);
 
 // Notices Endpoints
 router.get('/notices', getNotices);
-router.post('/notices', writeLimiter, requireRole('staff', 'admin'), createNotice);
-router.patch('/notices/:id', writeLimiter, requireRole('staff', 'admin'), updateNotice);
-router.delete('/notices/:id', writeLimiter, requireRole('staff', 'admin'), deleteNotice);
+router.post('/notices', writeLimiter, requirePermission('publish_notices'), createNotice);
+router.patch('/notices/:id', writeLimiter, requirePermission('publish_notices'), updateNotice);
+router.delete('/notices/:id', writeLimiter, requirePermission('publish_notices'), deleteNotice);
 
 // Events Endpoints
 router.get('/events', getEvents);

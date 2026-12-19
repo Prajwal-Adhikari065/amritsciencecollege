@@ -1,9 +1,10 @@
 const express = require('express');
 const multer = require('multer');
 const { rateLimit } = require('express-rate-limit');
-const { requireAuthenticatedUser, requireRole } = require('../middleware/authz');
+const { requireAuthenticatedUser, requirePermission } = require('../middleware/authz');
 const {
   getPendingSubmissions,
+  getSubmissionPreview,
   reviewSubmission,
   submitStudentId,
 } = require('../controllers/verificationController');
@@ -29,10 +30,11 @@ const reviewLimiter = rateLimit({
   legacyHeaders: false,
   message: { success: false, message: 'Verification review limit reached. Try again later.' },
 });
-const requireVerificationReviewer = requireRole('verification_reviewer', 'admin');
+const requireVerificationReviewer = requirePermission('review_identity');
 
 router.post('/submissions', submissionLimiter, requireAuthenticatedUser, uploadStudentId, submitStudentId);
 router.get('/submissions', requireVerificationReviewer, getPendingSubmissions);
+router.get('/submissions/:id/preview', reviewLimiter, requireVerificationReviewer, getSubmissionPreview);
 router.patch('/submissions/:id', reviewLimiter, requireVerificationReviewer, reviewSubmission);
 
 module.exports = router;

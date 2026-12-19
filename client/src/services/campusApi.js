@@ -110,7 +110,8 @@ async function request(path, options = {}) {
   }
 
   const isGroupChatPath = /^\/groups\/[^/]+\/posts\/[^/]+\/chat(?:\/messages(?:\/[^/]+\/image)?)?$/.test(pathname)
-  const cacheKey = method === 'GET' && !isGroupChatPath
+  const isSensitivePreview = /\/verification\/submissions\/[^/]+\/preview$/.test(pathname)
+  const cacheKey = method === 'GET' && !isGroupChatPath && !isSensitivePreview
     ? `${sessionUserId || 'public'}:${path}`
     : ''
   if (cacheKey) {
@@ -382,6 +383,10 @@ export const updateProfile = (profile, options) => {
 }
 
 export const getVerificationSubmissions = (options) => request('/verification/submissions', options)
+export const getVerificationSubmissionPreview = (id, options) => request(
+  `/verification/submissions/${encodeURIComponent(id)}/preview`,
+  options
+)
 export const submitStudentVerification = (file) => {
   const body = new FormData()
   body.append('studentId', file)
@@ -394,4 +399,22 @@ export const reviewVerificationSubmission = (id, decision, options) => request(
     body: JSON.stringify({ decision }),
     ...options,
   }
+)
+
+export const getSuperAdminDashboard = (options) => request('/admin/super/dashboard', options)
+export const listSuperAdminAccounts = (search = '', options) => request(
+  `/admin/super/accounts${search ? `?search=${encodeURIComponent(search)}` : ''}`,
+  options
+)
+export const changeSuperAdminAccountRole = (id, body, options) => request(
+  `/admin/super/accounts/${encodeURIComponent(id)}/role`,
+  { method: 'PATCH', body: JSON.stringify(body), ...options }
+)
+export const updateSuperAdminAccountSuspension = (id, body, options) => request(
+  `/admin/super/accounts/${encodeURIComponent(id)}/suspension`,
+  { method: 'PATCH', body: JSON.stringify(body), ...options }
+)
+export const sendSuperAdminPasswordReset = (id, options) => request(
+  `/admin/super/accounts/${encodeURIComponent(id)}/password-reset`,
+  { method: 'POST', ...options }
 )

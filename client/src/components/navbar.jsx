@@ -11,24 +11,46 @@ import {
   Settings,
   UserRoundPlus,
   LogOut,
+  ShieldCheck,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
 const Navbar = () => {
   const navigate = useNavigate()
   const [session, setSession] = useState(null)
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
 
   useEffect(() => {
     if (!supabase) return undefined
 
     let active = true
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (active) setSession(nextSession)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
+      if (!active) return
+      setSession(nextSession)
+      if (!nextSession) {
+        setIsSuperAdmin(false)
+        return
+      }
+      const { data: roles } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', nextSession.user.id)
+      if (active) setIsSuperAdmin((roles || []).some(({ role }) => role === 'super_admin'))
     })
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (active) setSession(data.session)
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!active) return
+      setSession(data.session)
+      if (data.session) {
+        const { data: roles } = await supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', data.session.user.id)
+        if (active) setIsSuperAdmin((roles || []).some(({ role }) => role === 'super_admin'))
+      } else if (active) {
+        setIsSuperAdmin(false)
+      }
     })
 
     return () => {
@@ -112,6 +134,17 @@ const Navbar = () => {
               <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Settings</p>
             </div>
           </NavLink>
+          {isSuperAdmin && (
+            <NavLink
+              to="/admin/super"
+              className="flex items-center gap-3 w-full p-2 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 transition text-left"
+            >
+              <div className="w-9 h-9 rounded-full bg-rose-100 dark:bg-rose-950 flex items-center justify-center text-rose-700 dark:text-rose-300">
+                <ShieldCheck className="h-4 w-4" />
+              </div>
+              <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">Super Admin</p>
+            </NavLink>
+          )}
           {session ? (
             <button
               type="button"
@@ -142,6 +175,16 @@ const Navbar = () => {
         </div>
 
         <div className="flex items-center gap-3">
+          {isSuperAdmin && (
+            <NavLink
+              to="/admin/super"
+              className="rounded-full p-2 text-rose-600 hover:bg-zinc-100 dark:text-rose-400 dark:hover:bg-zinc-900"
+              aria-label="Super Admin"
+              title="Super Admin"
+            >
+              <ShieldCheck className="h-5 w-5" />
+            </NavLink>
+          )}
           {session && (
             <button
               type="button"

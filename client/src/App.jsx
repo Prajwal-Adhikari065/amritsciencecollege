@@ -16,6 +16,8 @@ import PostReportReviewPage from './pages/PostReportReviewPage'
 import RequireAuth from './components/RequireAuth'
 import RequireVerificationReviewer from './components/RequireVerificationReviewer'
 import RouteProgressBar from './components/RouteProgressBar'
+import RequireSuperAdmin from './components/RequireSuperAdmin'
+import SuperAdminPage from './pages/SuperAdminPage'
 
 const App = () => {
   return (  
@@ -29,6 +31,9 @@ const App = () => {
           <Route element={<RequireVerificationReviewer />}>
             <Route path="/admin/verification" element={<VerificationReviewPage />} />
             <Route path="/admin/post-reports" element={<PostReportReviewPage />} />
+          </Route>
+          <Route element={<RequireSuperAdmin />}>
+            <Route path="/admin/super" element={<SuperAdminPage />} />
           </Route>
 
           {/* Main App Routes with Sidebar & Bottom Navigation Layout */}

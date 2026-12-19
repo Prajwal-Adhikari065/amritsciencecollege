@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { after, test } = require('node:test');
 const app = require('../src/app');
-const { requireRole, requireVerifiedStudent } = require('../src/middleware/authz');
+const { requireRole, requirePermission, requireVerifiedStudent } = require('../src/middleware/authz');
 const { createSupabaseAuth } = require('../src/middleware/supabaseAuth');
 const { submitStudentId } = require('../src/controllers/verificationController');
 const {
@@ -599,6 +599,20 @@ test('notice role guard denies students and permits staff', () => {
   assert.equal(invoke(guard, {}).statusCode, 401);
   assert.equal(invoke(guard, { user: { id: 'student-1', roles: ['student'] } }).statusCode, 403);
   assert.equal(invoke(guard, { user: { id: 'staff-1', roles: ['staff'] } }).nextCalled, true);
+});
+
+test('permission guard separates super-admin, reviewer, and staff access', () => {
+  const identityGuard = requirePermission('review_identity');
+  const noticeGuard = requirePermission('publish_notices');
+  const roleGuard = requirePermission('manage_roles');
+
+  assert.equal(invoke(identityGuard, { user: { id: 'reviewer-1', roles: ['verification_reviewer'] } }).nextCalled, true);
+  assert.equal(invoke(identityGuard, { user: { id: 'owner-1', roles: ['super_admin'] } }).nextCalled, true);
+  assert.equal(invoke(identityGuard, { user: { id: 'staff-1', roles: ['staff'] } }).statusCode, 403);
+  assert.equal(invoke(noticeGuard, { user: { id: 'staff-1', roles: ['staff'] } }).nextCalled, true);
+  assert.equal(invoke(noticeGuard, { user: { id: 'owner-1', roles: ['super_admin'] } }).nextCalled, true);
+  assert.equal(invoke(roleGuard, { user: { id: 'admin-1', roles: ['admin'] } }).statusCode, 403);
+  assert.equal(invoke(roleGuard, { user: { id: 'owner-1', roles: ['super_admin'] } }).nextCalled, true);
 });
 
 test('only identity-verified ASCOL students may create content', () => {

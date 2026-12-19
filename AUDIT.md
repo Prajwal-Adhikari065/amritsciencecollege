@@ -452,3 +452,116 @@ vulnerabilities.
 6. **Finding 6 — FIXED IN CODE:** Notices and events now use stable cursor
    pagination with a 50-row page limit and UI controls to load older records.
    Focused tests cover multi-page retrieval and invalid cursors.
+
+## Latest security review — Super-admin and ID-preview remediation
+
+The following findings were reported together and are remediated in ranked
+order. Each finding is marked only after its code and verification evidence are
+recorded below.
+
+| # | Severity | File | Lines | Vulnerability | Confidence | Status |
+|---|----------|------|-------|---------------|------------|--------|
+| 1 | 🟡 MEDIUM | [20261209000000_supabase_identity_verification.sql](./supabase/migrations/20261209000000_supabase_identity_verification.sql) | 12-16 | No `super_admin` role, protected role mutation RPC, or role-change audit trail. | 10/10 | COMPLETE |
+| 2 | 🟡 MEDIUM | [campusRoutes.js](./server/src/routes/campusRoutes.js) | 163-170 | Privileged capabilities use coarse roles instead of explicit permissions. | 9/10 | COMPLETE |
+| 3 | 🟡 MEDIUM | [20261209000000_supabase_identity_verification.sql](./supabase/migrations/20261209000000_supabase_identity_verification.sql) | 245-247 | No safe server-protected mechanism for assigning or changing roles. | 9/10 | COMPLETE |
+| 4 | 🟡 MEDIUM | [verificationController.js](./server/src/controllers/verificationController.js) | 83-110 | Verification queue generates sensitive signed URLs for a batch of submissions. | 9/10 | COMPLETE |
+
+### Remediation 1 — COMPLETE
+
+- Added `super_admin` to the database role constraint.
+- Added an append-only `role_change_audit` table for bootstrap, grant, and
+  revoke actions.
+- Kept the audit table and role-change records unavailable to browser roles;
+  only the Supabase `service_role` has table access.
+- No role is assigned by this migration. The owner must be bootstrapped once
+  through a protected database operation, which is part of the next
+  remediation.
+- Validation: migration syntax reviewed and repository diff checked; live
+  migration execution remains blocked until a staging/production Supabase
+  project is available.
+
+### Remediation 3 — COMPLETE
+
+- Added `bootstrap_super_admin`, `grant_app_role`, and `revoke_app_role`
+  database functions.
+- The initial owner bootstrap function is executable only by `service_role`
+  and rejects bootstrap after another super admin exists.
+- Browser-role mutations are restricted to authenticated users with the
+  `super_admin` role through `SECURITY DEFINER` RPC checks.
+- Public/anonymous execute privileges are revoked for role-management RPCs.
+- Self-demotion and removal of the final super admin are blocked.
+- Every successful role grant/revoke/bootstrap is written to
+  `role_change_audit`, with actor, target, role, reason, and timestamp.
+- Direct `INSERT`, `UPDATE`, and `DELETE` privileges on `user_roles` remain
+  absent from browser roles.
+- Live RPC execution remains unverified until the migration is applied to a
+  Supabase project and exercised in staging.
+
+### Remediation 2 — COMPLETE
+
+- Replaced privileged verification, report, and notice route role checks with
+  explicit permissions: `review_identity`, `review_reports`,
+  `publish_notices`, `manage_content`, and `manage_roles`.
+- Added a centralized permission matrix in the Express authorization
+  middleware.
+- `super_admin` inherits all modeled permissions; staff, reviewers, and admins
+  receive only their existing operational permissions.
+- Updated the student-verification database RPC so super admins can also use
+  the identity-review workflow.
+- Permission separation is covered by a focused server test.
+
+### Remediation 4 — COMPLETE
+
+- Removed signed preview URL generation from the pending-submission list
+  response.
+- Added an explicit `GET /verification/submissions/:id/preview` endpoint.
+- The preview endpoint validates the submission ID, requires an active pending
+  submission, creates a 60-second signed URL, and records the access afterward.
+- The frontend now displays an `Open student ID` button and requests a URL only
+  when the reviewer explicitly opens that document.
+- Sensitive preview responses are excluded from the API cache.
+
+**Latest remediation validation**
+
+- Server test suite: 34 passed, 0 failed.
+- Frontend production build: passed.
+- Frontend lint: passed with the existing `StrictMode` and verification-page
+  effect warnings plus a chunk-size warning.
+- Live Supabase migration and RPC execution remain external blockers and must
+  be verified in staging or production before the remediation is considered
+  database-verified.
+
+**Follow-up re-test**
+
+- Re-ran the complete server test suite: 34 passed, 0 failed.
+- Re-ran frontend lint: passed with only the existing `StrictMode` unused
+  import warning and the verification-page effect warning.
+- Re-ran the frontend production build: passed; the existing large-chunk
+  warning remains.
+- Re-ran `git diff --check`: passed.
+- A second read-only security review found no new vulnerabilities in the
+  reviewed super-admin, permission, and sensitive-preview changes.
+
+## Super-admin panel implementation
+
+- Added an owner-only `/admin/super` React page guarded by both a frontend
+  session/role check and server-side `manage_roles` permission.
+- Added super-admin dashboard totals, account search, role grant/revoke,
+  account suspension/unsuspension, password-reset delivery, and recent
+  owner-action audit entries.
+- Role changes continue to use protected Supabase RPC functions and may not
+  bypass the role-change audit.
+- Account suspension uses Supabase Auth ban duration and rejects
+  self-suspension. Password reset is sent through Supabase to the account email.
+- The initial owner role still requires applying the migration and a one-time
+  `service_role` bootstrap SQL call with the owner's authenticated user UUID.
+
+**Super-admin panel validation**
+
+- Server test suite: 34 passed, 0 failed.
+- Frontend lint: passed with existing warnings only.
+- Frontend production build: passed.
+- Follow-up security review found no vulnerabilities in the panel,
+  account-control endpoints, role RPC integration, or audit handling.
+- The live migration and one-time owner bootstrap still require Supabase
+  execution before the panel can display or manage accounts.

@@ -81,7 +81,7 @@ exports.getPendingSubmissions = async (req, res) => {
   const supabase = getSupabaseAdmin();
   const { data: submissions, error } = await supabase
     .from('student_verification_submissions')
-    .select('id, user_id, object_path, submitted_at, profiles(display_name)')
+    .select('id, user_id, submitted_at, profiles(display_name)')
     .eq('status', 'pending')
     .order('submitted_at', { ascending: true })
     .limit(50);
@@ -91,38 +91,63 @@ exports.getPendingSubmissions = async (req, res) => {
     return sendError(res, 503, 'Verification submissions are unavailable');
   }
 
-  const previews = [];
-  for (const submission of submissions) {
-    const { error: auditError } = await supabase
-      .from('sensitive_document_access_logs')
-      .insert({
-        submission_id: submission.id,
-        actor_user_id: req.user.id,
-        action: 'preview_requested',
-      });
-    if (auditError) {
-      console.error('Unable to record restricted ID access', auditError);
-      return sendError(res, 503, 'ID previews are unavailable');
-    }
-
-    const { data, error: signedUrlError } = await supabase
-      .storage
-      .from('student-id-cards')
-      .createSignedUrl(submission.object_path, 60);
-    if (signedUrlError) {
-      console.error('Unable to create restricted ID preview', signedUrlError);
-      return sendError(res, 503, 'ID previews are unavailable');
-    }
-    previews.push({
-      id: submission.id,
-      userId: submission.user_id,
-      displayName: submission.profiles?.display_name || '',
-      submittedAt: submission.submitted_at,
-      previewUrl: data.signedUrl,
-    });
-  }
+  const previews = (submissions || []).map((submission) => ({
+    id: submission.id,
+    userId: submission.user_id,
+    displayName: submission.profiles?.display_name || '',
+    submittedAt: submission.submitted_at,
+  }));
 
   return res.json({ success: true, data: previews });
+};
+
+exports.getSubmissionPreview = async (req, res) => {
+  const { id } = req.params;
+  if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) {
+    return sendError(res, 400, 'A valid submission ID is required');
+  }
+
+  const supabase = getSupabaseAdmin();
+  const { data: submission, error } = await supabase
+    .from('student_verification_submissions')
+    .select('id, object_path')
+    .eq('id', id)
+    .eq('status', 'pending')
+    .maybeSingle();
+
+  if (error) {
+    console.error('Unable to load restricted ID submission', error);
+    return sendError(res, 503, 'ID previews are unavailable');
+  }
+  if (!submission) {
+    return sendError(res, 404, 'Pending student ID submission was not found');
+  }
+
+  const { data, error: signedUrlError } = await supabase
+    .storage
+    .from('student-id-cards')
+    .createSignedUrl(submission.object_path, 60);
+  if (signedUrlError) {
+    console.error('Unable to create restricted ID preview', signedUrlError);
+    return sendError(res, 503, 'ID previews are unavailable');
+  }
+
+  const { error: auditError } = await supabase
+    .from('sensitive_document_access_logs')
+    .insert({
+      submission_id: submission.id,
+      actor_user_id: req.user.id,
+      action: 'preview_requested',
+    });
+  if (auditError) {
+    console.error('Unable to record restricted ID access', auditError);
+    return sendError(res, 503, 'ID previews are unavailable');
+  }
+
+  return res.json({
+    success: true,
+    data: { previewUrl: data.signedUrl, expiresInSeconds: 60 },
+  });
 };
 
 exports.reviewSubmission = async (req, res) => {

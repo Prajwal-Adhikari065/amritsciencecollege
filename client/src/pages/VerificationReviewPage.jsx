@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   getVerificationSubmissions,
+  getVerificationSubmissionPreview,
   reviewVerificationSubmission,
 } from '../services/campusApi'
 import LoadingScreen from '../components/LoadingScreen'
@@ -11,6 +12,8 @@ const VerificationReviewPage = () => {
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
+  const [previewLoadingId, setPreviewLoadingId] = useState('')
+  const [previewUrls, setPreviewUrls] = useState({})
 
   const loadSubmissions = useCallback(async (signal) => {
     try {
@@ -41,6 +44,19 @@ const VerificationReviewPage = () => {
     }
   }
 
+  const openPreview = async (submissionId) => {
+    setPreviewLoadingId(submissionId)
+    setError('')
+    try {
+      const preview = await getVerificationSubmissionPreview(submissionId)
+      setPreviewUrls((current) => ({ ...current, [submissionId]: preview.previewUrl }))
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setPreviewLoadingId('')
+    }
+  }
+
   if (loading) return <LoadingScreen />
 
   return (
@@ -67,13 +83,23 @@ const VerificationReviewPage = () => {
         {submissions.map((submission) => (
           <article key={submission.id} className="overflow-hidden rounded-2xl bg-white shadow-sm dark:bg-zinc-950">
             <div className="bg-zinc-100 p-3 dark:bg-zinc-900">
-              <img
-                src={submission.previewUrl}
-                alt="Student ID submitted for verification"
-                referrerPolicy="no-referrer"
-                loading="lazy"
-                className="mx-auto max-h-96 max-w-full object-contain"
-              />
+              {previewUrls[submission.id] ? (
+                <img
+                  src={previewUrls[submission.id]}
+                  alt="Student ID submitted for verification"
+                  referrerPolicy="no-referrer"
+                  className="mx-auto max-h-96 max-w-full object-contain"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => openPreview(submission.id)}
+                  disabled={previewLoadingId === submission.id}
+                  className="mx-auto block rounded-xl bg-white px-4 py-2 text-sm font-medium text-rose-600 shadow-sm disabled:opacity-50 dark:bg-zinc-950"
+                >
+                  {previewLoadingId === submission.id ? 'Opening ID…' : 'Open student ID'}
+                </button>
+              )}
             </div>
             <div className="space-y-3 p-4">
               <p className="text-sm font-semibold">Account name: {submission.displayName || 'Not provided'}</p>

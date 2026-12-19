@@ -575,6 +575,12 @@ recorded below.
 - The dialog can be canceled; no role mutation occurs before exact confirmation
   and reason validation pass.
 
+## Password reset confirmation
+
+- Password reset now requires the owner to type `Reset Password` in a
+  confirmation dialog.
+- The password-reset action does not require a reason.
+
 ## Password reset and admin navigation fixes
 
 - Password reset now invokes Supabase recovery from the server's authenticated

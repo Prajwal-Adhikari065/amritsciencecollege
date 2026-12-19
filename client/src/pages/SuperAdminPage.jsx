@@ -20,6 +20,7 @@ const SuperAdminPage = () => {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [roleConfirmation, setRoleConfirmation] = useState(null)
+  const [resetConfirmation, setResetConfirmation] = useState(null)
   const [confirmationText, setConfirmationText] = useState('')
   const [confirmationReason, setConfirmationReason] = useState('')
 
@@ -124,13 +125,28 @@ const SuperAdminPage = () => {
     }
   }
 
-  const sendPasswordReset = async (account) => {
+  const openPasswordResetConfirmation = (account) => {
+    setResetConfirmation(account)
+    setConfirmationText('')
+    setError('')
+  }
+
+  const sendPasswordReset = async () => {
+    if (!resetConfirmation) return
+    const account = resetConfirmation
+    if (confirmationText.trim() !== 'Reset Password') {
+      setError('Type exactly: Reset Password')
+      return
+    }
+
     setBusyId(account.id)
     setError('')
     setMessage('')
     try {
       await sendSuperAdminPasswordReset(account.id)
       setMessage(`Password reset email sent to ${account.email}.`)
+      setResetConfirmation(null)
+      setConfirmationText('')
     } catch (requestError) {
       setError(requestError.message)
     } finally {
@@ -250,7 +266,7 @@ const SuperAdminPage = () => {
                       <button type="button" disabled={busyId === account.id} onClick={() => toggleSuspension(account)} className="rounded-lg border px-2 py-1 text-xs disabled:opacity-50">
                         {account.suspended ? 'Unsuspend' : 'Suspend'}
                       </button>
-                      <button type="button" disabled={busyId === account.id || !account.email} onClick={() => sendPasswordReset(account)} className="rounded-lg border px-2 py-1 text-xs disabled:opacity-50">
+                      <button type="button" disabled={busyId === account.id || !account.email} onClick={() => openPasswordResetConfirmation(account)} className="rounded-lg border px-2 py-1 text-xs disabled:opacity-50">
                         Password reset
                       </button>
                     </div>
@@ -344,6 +360,66 @@ const SuperAdminPage = () => {
                   className="rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-600 disabled:opacity-50"
                 >
                   {busyId === roleConfirmation.account.id ? 'Saving…' : 'Confirm change'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {resetConfirmation && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reset-confirmation-title"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !busyId) setResetConfirmation(null)
+          }}
+        >
+          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl dark:bg-zinc-950">
+            <p className="text-sm font-medium text-rose-600">Send recovery email</p>
+            <h2 id="reset-confirmation-title" className="mt-1 text-xl font-bold">
+              Confirm password reset
+            </h2>
+            <p className="mt-2 text-sm text-zinc-500">
+              Account: {resetConfirmation.email || resetConfirmation.displayName || resetConfirmation.id}
+            </p>
+
+            <div className="mt-5 space-y-4">
+              <label className="block space-y-1.5">
+                <span className="text-sm font-medium">Type: Reset Password</span>
+                <input
+                  value={confirmationText}
+                  onChange={(event) => setConfirmationText(event.target.value)}
+                  autoComplete="off"
+                  placeholder="Reset Password"
+                  className="w-full rounded-xl bg-zinc-100 px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-zinc-900"
+                />
+              </label>
+
+              {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetConfirmation(null)
+                    setConfirmationText('')
+                    setError('')
+                  }}
+                  disabled={busyId === resetConfirmation.id}
+                  className="rounded-xl px-4 py-2.5 text-sm font-medium text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={sendPasswordReset}
+                  disabled={busyId === resetConfirmation.id}
+                  className="rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-600 disabled:opacity-50"
+                >
+                  {busyId === resetConfirmation.id ? 'Sending…' : 'Send reset email'}
                 </button>
               </div>
             </div>

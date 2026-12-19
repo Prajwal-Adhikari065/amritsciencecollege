@@ -180,26 +180,28 @@ exports.getManagedAccountIdCard = async (req, res) => {
       return sendError(res, 503, 'Student ID preview was not generated');
     }
 
-    const [{ error: sensitiveAuditError }, { error: ownerAuditError }] = await Promise.all([
-      supabase
-        .from('sensitive_document_access_logs')
-        .insert({
-          submission_id: submission.id,
-          actor_user_id: req.user.id,
-          action: 'preview_requested',
-        }),
-      recordAction(
-        supabase,
-        'id_card_viewed',
-        req.user.id,
-        userId,
-        reason
-      ),
-    ]);
+    const sensitiveAuditResult = await supabase
+      .from('sensitive_document_access_logs')
+      .insert({
+        submission_id: submission.id,
+        actor_user_id: req.user.id,
+        action: 'preview_requested',
+      });
+    const sensitiveAuditError = sensitiveAuditResult.error;
     if (sensitiveAuditError) {
       console.error('Unable to write sensitive ID access audit', sensitiveAuditError);
       return sendError(res, 503, 'Student ID access could not be audited');
     }
+
+    const ownerAuditResult = await supabase
+      .from('super_admin_audit')
+      .insert({
+        actor_user_id: req.user.id,
+        target_user_id: userId,
+        action: 'id_card_viewed',
+        reason,
+      });
+    const ownerAuditError = ownerAuditResult.error;
     if (ownerAuditError) {
       console.error('Unable to write super-admin ID access audit', ownerAuditError);
       return sendError(res, 503, 'Student ID owner audit could not be recorded');

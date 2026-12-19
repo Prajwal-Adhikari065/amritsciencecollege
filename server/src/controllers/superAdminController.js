@@ -186,7 +186,7 @@ exports.getManagedAccountIdCard = async (req, res) => {
         .insert({
           submission_id: submission.id,
           actor_user_id: req.user.id,
-          action: 'admin_preview_requested',
+          action: 'preview_requested',
         }),
       recordAction(
         supabase,

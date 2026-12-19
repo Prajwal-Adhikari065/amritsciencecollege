@@ -146,6 +146,24 @@ Provider and identity policy decisions are recorded above. Hosting jurisdiction,
 account lifecycle, and data-retention requirements still require campus
 approval.
 
+## Supabase email confirmation redirects
+
+Set `VITE_APP_URL` in the frontend deployment environment to the public HTTPS
+origin, including no path, for example
+`https://amrit-campus.example.com`. The signup page uses this value for
+Supabase's `emailRedirectTo` destination and falls back to
+`window.location.origin` for local development.
+
+In Supabase, add both the public verification URL and local development URL
+under **Authentication > URL Configuration > Redirect URLs**:
+
+- `https://amrit-campus.example.com/verify-student`
+- `http://localhost:5173/verify-student`
+
+Set the Supabase **Site URL** to the public frontend origin. Redeploy the
+frontend after changing `VITE_APP_URL`; Vite environment variables are baked
+into the production build.
+
 ## Reassessment of v1 and the current application
 
 The initial PostgreSQL choice was appropriate, but its security section did

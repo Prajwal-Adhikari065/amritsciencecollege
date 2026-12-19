@@ -2,6 +2,11 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
+const getAppUrl = () => {
+  const configuredUrl = import.meta.env.VITE_APP_URL?.trim()
+  return (configuredUrl || window.location.origin).replace(/\/$/, '')
+}
+
 const LoginPage = () => {
   const navigate = useNavigate()
   const [mode, setMode] = useState('login')
@@ -31,7 +36,7 @@ const LoginPage = () => {
           password,
           options: {
             data: { display_name: displayName },
-            emailRedirectTo: `${window.location.origin}/verify-student`,
+            emailRedirectTo: `${getAppUrl()}/verify-student`,
           },
         })
         if (signUpError) throw signUpError

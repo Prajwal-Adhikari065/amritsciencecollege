@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { IdCard, KeyRound, Moon, Sun, UserRound } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { IdCard, KeyRound, LogOut, Moon, Sun, UserRound } from 'lucide-react'
 import { updateProfile } from '../services/campusApi'
 import useProfileData from '../hooks/useProfileData'
 import LoadingScreen from '../components/LoadingScreen'
+import { supabase } from '../lib/supabase'
 
 const SettingsPage = () => {
+  const navigate = useNavigate()
   const {
     profile,
     setProfile,
@@ -23,6 +25,7 @@ const SettingsPage = () => {
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [securityMessage, setSecurityMessage] = useState('')
+  const [signingOut, setSigningOut] = useState(false)
   const [avatarFile, setAvatarFile] = useState(null)
   const [avatarPreview, setAvatarPreview] = useState('')
   const avatarPreviewUrl = useRef('')
@@ -160,6 +163,18 @@ const SettingsPage = () => {
 
     setSecurityMessage('This is a frontend preview. Your password has not been changed.')
     event.currentTarget.reset()
+  }
+
+  const handleSignOut = async () => {
+    if (!supabase || signingOut) return
+    setSigningOut(true)
+    const { error } = await supabase.auth.signOut()
+    setSigningOut(false)
+    if (error) {
+      setSecurityMessage(error.message || 'Unable to log out. Please try again.')
+      return
+    }
+    navigate('/login', { replace: true })
   }
 
   if (loading) return <LoadingScreen />
@@ -331,6 +346,28 @@ const SettingsPage = () => {
 
           {activeSection === 'login-security' && (
             <div className="space-y-5">
+              <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-5 shadow-sm dark:bg-zinc-950">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-300">
+                    <LogOut className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold">Log out</h3>
+                    <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                      Sign out of this device.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  disabled={signingOut}
+                  className="rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-600 disabled:opacity-50"
+                >
+                  {signingOut ? 'Logging out…' : 'Log out'}
+                </button>
+              </section>
+
               <section className="space-y-4 rounded-2xl bg-white p-5 shadow-sm dark:bg-zinc-950">
                 <div>
                   <h3 className="font-semibold">Change email</h3>

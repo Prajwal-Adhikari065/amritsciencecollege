@@ -1,5 +1,5 @@
-import React from 'react'
-import { NavLink } from 'react-router-dom'
+import React, { useEffect, useState } from 'react'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { 
   Home, 
   Compass, 
@@ -10,9 +10,45 @@ import {
   LogIn,
   Settings,
   UserRoundPlus,
+  LogOut,
 } from 'lucide-react'
+import { supabase } from '../lib/supabase'
 
 const Navbar = () => {
+  const navigate = useNavigate()
+  const [session, setSession] = useState(null)
+  const [signingOut, setSigningOut] = useState(false)
+
+  useEffect(() => {
+    if (!supabase) return undefined
+
+    let active = true
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (active) setSession(nextSession)
+    })
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) setSession(data.session)
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  const handleSignOut = async () => {
+    if (!supabase || signingOut) return
+    setSigningOut(true)
+    const { error } = await supabase.auth.signOut()
+    setSigningOut(false)
+    if (error) {
+      window.alert(error.message || 'Unable to log out. Please try again.')
+      return
+    }
+    navigate('/login', { replace: true })
+  }
+
   const navItems = [
     { name: 'Home', path: '/', icon: Home },
     { name: 'Explore', path: '/explore', icon: Compass },
@@ -76,13 +112,25 @@ const Navbar = () => {
               <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">Settings</p>
             </div>
           </NavLink>
-          <NavLink
-            to="/login"
-            className="flex items-center gap-3 rounded-xl p-2 text-sm font-medium text-rose-600 transition hover:bg-zinc-100 dark:hover:bg-zinc-900"
-          >
-            <LogIn className="h-5 w-5" />
-            <span>Sign in / Create account</span>
-          </NavLink>
+          {session ? (
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={signingOut}
+              className="flex items-center gap-3 rounded-xl p-2 text-sm font-medium text-rose-600 transition hover:bg-zinc-100 disabled:opacity-50 dark:hover:bg-zinc-900"
+            >
+              <LogOut className="h-5 w-5" />
+              <span>{signingOut ? 'Logging out…' : 'Log out'}</span>
+            </button>
+          ) : (
+            <NavLink
+              to="/login"
+              className="flex items-center gap-3 rounded-xl p-2 text-sm font-medium text-rose-600 transition hover:bg-zinc-100 dark:hover:bg-zinc-900"
+            >
+              <LogIn className="h-5 w-5" />
+              <span>Sign in / Create account</span>
+            </NavLink>
+          )}
         </div>
       </aside>
 
@@ -94,6 +142,18 @@ const Navbar = () => {
         </div>
 
         <div className="flex items-center gap-3">
+          {session && (
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={signingOut}
+              className="rounded-full p-2 text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-zinc-900"
+              aria-label="Log out"
+              title="Log out"
+            >
+              <LogOut className="h-5 w-5" />
+            </button>
+          )}
           <NavLink
             to="/settings"
             className="rounded-full p-2 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"

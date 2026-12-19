@@ -5,7 +5,7 @@ alter table public.user_roles
   add constraint user_roles_role_check
   check (role in ('student', 'staff', 'admin', 'verification_reviewer', 'super_admin'));
 
-create table public.role_change_audit (
+create table if not exists public.role_change_audit (
   id bigint generated always as identity primary key,
   actor_user_id uuid references auth.users (id) on delete restrict,
   target_user_id uuid not null references auth.users (id) on delete restrict,
@@ -16,7 +16,7 @@ create table public.role_change_audit (
   created_at timestamptz not null default now()
 );
 
-create index role_change_audit_target_created_idx
+create index if not exists role_change_audit_target_created_idx
   on public.role_change_audit (target_user_id, created_at desc);
 
 alter table public.role_change_audit enable row level security;
@@ -25,7 +25,7 @@ revoke all on public.role_change_audit from public, anon, authenticated;
 grant select, insert on public.role_change_audit to service_role;
 grant usage, select on sequence public.role_change_audit_id_seq to service_role;
 
-create table public.super_admin_audit (
+create table if not exists public.super_admin_audit (
   id bigint generated always as identity primary key,
   actor_user_id uuid not null references auth.users (id) on delete restrict,
   target_user_id uuid references auth.users (id) on delete restrict,
@@ -42,13 +42,27 @@ create table public.super_admin_audit (
   created_at timestamptz not null default now()
 );
 
-create index super_admin_audit_created_idx
+create index if not exists super_admin_audit_created_idx
   on public.super_admin_audit (created_at desc);
 
 alter table public.super_admin_audit enable row level security;
 revoke all on public.super_admin_audit from public, anon, authenticated;
 grant select, insert on public.super_admin_audit to service_role;
 grant usage, select on sequence public.super_admin_audit_id_seq to service_role;
+
+alter table public.super_admin_audit
+  drop constraint if exists super_admin_audit_action_check;
+
+alter table public.super_admin_audit
+  add constraint super_admin_audit_action_check
+  check (action in (
+    'account_suspended',
+    'account_unsuspended',
+    'password_reset_sent',
+    'role_granted',
+    'role_revoked',
+    'id_card_viewed'
+  ));
 
 alter table public.sensitive_document_access_logs
   drop constraint if exists sensitive_document_access_logs_action_check;
@@ -57,7 +71,7 @@ alter table public.sensitive_document_access_logs
   add constraint sensitive_document_access_logs_action_check
   check (action in ('preview_requested', 'admin_preview_requested', 'verified', 'rejected'));
 
-create function public.bootstrap_super_admin(p_user_id uuid, p_reason text default 'Initial owner bootstrap')
+create or replace function public.bootstrap_super_admin(p_user_id uuid, p_reason text default 'Initial owner bootstrap')
 returns void
 language plpgsql
 security definer
@@ -97,7 +111,7 @@ begin
 end;
 $$;
 
-create function public.grant_app_role(
+create or replace function public.grant_app_role(
   p_user_id uuid,
   p_role text,
   p_reason text default null
@@ -149,7 +163,7 @@ begin
 end;
 $$;
 
-create function public.revoke_app_role(
+create or replace function public.revoke_app_role(
   p_user_id uuid,
   p_role text,
   p_reason text default null

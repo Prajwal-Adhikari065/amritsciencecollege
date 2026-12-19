@@ -160,7 +160,10 @@ exports.getManagedAccountIdCard = async (req, res) => {
       .limit(1)
       .maybeSingle();
 
-    if (submissionError) throw submissionError;
+    if (submissionError) {
+      console.error('Unable to query student ID submission', submissionError);
+      return sendError(res, 503, 'Student ID submission records are unavailable');
+    }
     if (!submission) {
       return sendError(res, 404, 'This account has no submitted student ID');
     }
@@ -169,7 +172,13 @@ exports.getManagedAccountIdCard = async (req, res) => {
       .storage
       .from('student-id-cards')
       .createSignedUrl(submission.object_path, 60);
-    if (signedUrlError) throw signedUrlError;
+    if (signedUrlError) {
+      console.error('Unable to create student ID signed URL', signedUrlError);
+      return sendError(res, 503, 'Student ID Storage preview is unavailable');
+    }
+    if (!data?.signedUrl) {
+      return sendError(res, 503, 'Student ID preview was not generated');
+    }
 
     const [{ error: sensitiveAuditError }, { error: ownerAuditError }] = await Promise.all([
       supabase
@@ -187,8 +196,14 @@ exports.getManagedAccountIdCard = async (req, res) => {
         reason
       ),
     ]);
-    if (sensitiveAuditError) throw sensitiveAuditError;
-    if (ownerAuditError) throw ownerAuditError;
+    if (sensitiveAuditError) {
+      console.error('Unable to write sensitive ID access audit', sensitiveAuditError);
+      return sendError(res, 503, 'Student ID access could not be audited');
+    }
+    if (ownerAuditError) {
+      console.error('Unable to write super-admin ID access audit', ownerAuditError);
+      return sendError(res, 503, 'Student ID owner audit could not be recorded');
+    }
 
     return res.json({
       success: true,

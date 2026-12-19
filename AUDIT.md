@@ -628,3 +628,11 @@ recorded below.
   status, creates a 60-second signed URL, and records the access in both
   sensitive-document access logs and the owner audit log.
 - The signed URL is not stored permanently or exposed in account listings.
+
+## Student ID lookup error triage
+
+- The lookup now distinguishes missing submission records, unavailable
+  verification tables, Storage preview failures, sensitive-audit failures,
+  and owner-audit failures.
+- Existing migration reruns remain safe and add `admin_preview_requested`
+  plus `id_card_viewed` audit actions where supported.

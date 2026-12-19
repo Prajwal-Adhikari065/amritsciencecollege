@@ -2843,10 +2843,10 @@ exports.getProfile = async (req, res) => {
     profilePosts = posts;
     const [followersResult, followingResult] = await Promise.all([
       getAdminClient(req).from('campus_follows')
-        .select('follower_id')
+        .select('id', { count: 'exact', head: true })
         .eq('followed_id', req.user.id),
       getAdminClient(req).from('campus_follows')
-        .select('followed_id')
+        .select('id', { count: 'exact', head: true })
         .eq('follower_id', req.user.id),
     ]);
     if (followersResult.error || followingResult.error) {
@@ -2856,8 +2856,8 @@ exports.getProfile = async (req, res) => {
       );
       connectionCountsAvailable = false;
     } else {
-      followersCount = (followersResult.data || []).length;
-      followingCount = (followingResult.data || []).length;
+      followersCount = followersResult.count || 0;
+      followingCount = followingResult.count || 0;
       connectionCountsAvailable = true;
     }
   }

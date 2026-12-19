@@ -10,14 +10,15 @@ const useProfileData = ({
   const [verificationStatus, setVerificationStatus] = useState('')
   const [accountEmail, setAccountEmail] = useState('')
   const [loading, setLoading] = useState(true)
+  const [postsLoading, setPostsLoading] = useState(Boolean(includePosts))
   const [error, setError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
     let active = true
 
-    const profileRequest = getProfile({
-      includePosts,
+    getProfile({
+      includePosts: false,
       signal: controller.signal,
     })
       .then((loadedProfile) => {
@@ -35,6 +36,38 @@ const useProfileData = ({
           setError(requestError.message)
         }
       })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    let postsRequest = Promise.resolve()
+    if (includePosts) {
+      postsRequest = getProfile({
+        includePosts: true,
+        signal: controller.signal,
+      })
+        .then((loadedProfile) => {
+          if (active) {
+            setProfile((current) => ({
+              ...(current || {}),
+              ...loadedProfile,
+              posts: loadedProfile.posts,
+            }))
+          }
+        })
+        .catch((requestError) => {
+          if (
+            active
+            && requestError.name !== 'AbortError'
+            && !requestError.message.includes('Profile not found')
+          ) {
+            setError(requestError.message)
+          }
+        })
+        .finally(() => {
+          if (active) setPostsLoading(false)
+        })
+    }
 
     const accountDetailsRequest = (async () => {
       if (!includeAccountEmail) return
@@ -48,9 +81,7 @@ const useProfileData = ({
       if (active) setError(requestError.message)
     })
 
-    Promise.all([profileRequest, accountDetailsRequest]).finally(() => {
-      if (active) setLoading(false)
-    })
+    Promise.all([accountDetailsRequest, postsRequest])
 
     return () => {
       active = false
@@ -69,6 +100,7 @@ const useProfileData = ({
     accountEmail,
     avatarUrl,
     loading,
+    postsLoading,
     error,
     setError,
   }

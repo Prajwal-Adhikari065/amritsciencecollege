@@ -16,7 +16,6 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
-import LoadingScreen from '../components/LoadingScreen'
 import useProfileData from '../hooks/useProfileData'
 import { getProfileConnections, getSavedPosts, getStories } from '../services/campusApi'
 import { supabase } from '../lib/supabase'
@@ -78,13 +77,13 @@ const ProfilePage = () => {
     profile,
     avatarUrl,
     loading: profileLoading,
+    postsLoading,
     error,
   } = useProfileData({ includePosts: true })
   const [savedPosts, setSavedPosts] = useState([])
   const [stories, setStories] = useState([])
   const [savedError, setSavedError] = useState('')
   const [storiesError, setStoriesError] = useState('')
-  const [extrasLoading, setExtrasLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('posts')
   const [connectionType, setConnectionType] = useState('')
   const [connections, setConnections] = useState([])
@@ -119,9 +118,6 @@ const ProfilePage = () => {
       })
 
     Promise.all([savedPostsRequest, storiesRequest])
-      .finally(() => {
-        if (active) setExtrasLoading(false)
-      })
 
     return () => {
       active = false
@@ -163,7 +159,14 @@ const ProfilePage = () => {
         : posts
   const currentStory = activeStories[activeStoryIndex]
 
-  if (profileLoading || extrasLoading) return <LoadingScreen />
+  if (profileLoading) {
+    return (
+      <div className="space-y-5" role="status" aria-label="Loading profile">
+        <div className="h-28 animate-pulse rounded-2xl bg-zinc-100 dark:bg-zinc-900" />
+        <div className="h-10 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />
+      </div>
+    )
+  }
 
   const handleOpenConnections = (type) => {
     setConnections([])
@@ -408,6 +411,15 @@ const ProfilePage = () => {
         </section>
       ) : activeTab === 'saved' && savedError ? (
         <p role="alert" className="p-6 text-center text-sm text-rose-600 dark:text-rose-300">{savedError}</p>
+      ) : (activeTab === 'posts' || activeTab === 'reels') && postsLoading ? (
+        <div className="grid grid-cols-3 gap-[2px] sm:gap-1" role="status" aria-label="Loading profile posts">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div
+              key={index}
+              className="aspect-square animate-pulse bg-zinc-100 dark:bg-zinc-900"
+            />
+          ))}
+        </div>
       ) : visiblePosts.length ? (
         <div className="grid grid-cols-3 gap-[2px] sm:gap-1">
           {visiblePosts.map((post) => (

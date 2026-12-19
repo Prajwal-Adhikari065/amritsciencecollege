@@ -607,5 +607,15 @@ recorded below.
 - Existing 30-second session caching continues to make previously loaded pages
   immediate for the rest of that cache period.
 - 34 server tests and the frontend production build pass after these changes.
+
+## Profile loading optimization
+
+- Profile navigation no longer waits for posts, saved posts, stories, and
+  follow counts before showing the profile identity and header.
+- The profile header loads through `includePosts=false`, while posts and
+  follow counts load as a separate progressive request.
+- Saved posts and stories are no longer full-page blockers.
+- Follow counts now use database head counts instead of downloading the
+  relationship rows and counting them in the API process.
 - Supabase must allow
   `https://amritsciencecollege.onrender.com/reset-password` in Redirect URLs.

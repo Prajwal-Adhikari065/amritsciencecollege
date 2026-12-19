@@ -19,6 +19,21 @@ const SuperAdminPage = () => {
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [roleConfirmation, setRoleConfirmation] = useState(null)
+  const [confirmationText, setConfirmationText] = useState('')
+  const [confirmationReason, setConfirmationReason] = useState('')
+
+  const formatRole = (role) => ({
+    student: 'Student',
+    staff: 'Staff',
+    admin: 'Admin',
+    verification_reviewer: 'Verification Reviewer',
+    super_admin: 'Super Admin',
+  })[role] || role
+
+  const getRoleConfirmationText = (account, role, action) => (
+    `${action === 'grant' ? 'Grant' : 'Revoke'} ${formatRole(role)}`
+  )
 
   const loadDashboard = async (signal) => {
     try {
@@ -45,19 +60,36 @@ const SuperAdminPage = () => {
     return () => controller.abort()
   }, [])
 
-  const changeRole = async (account, role, action) => {
-    const reason = window.prompt(
-      `${action === 'grant' ? 'Grant' : 'Revoke'} ${role} for ${account.email || account.displayName || account.id}?`,
-      ''
-    )
-    if (reason === null) return
+  const openRoleConfirmation = (account, role, action) => {
+    setRoleConfirmation({ account, role, action })
+    setConfirmationText('')
+    setConfirmationReason('')
+    setError('')
+  }
 
+  const changeRole = async () => {
+    if (!roleConfirmation) return
+    const { account, role, action } = roleConfirmation
+    const expectedText = getRoleConfirmationText(account, role, action)
+    if (confirmationText.trim() !== expectedText) {
+      setError(`Type exactly: ${expectedText}`)
+      return
+    }
+    if (!confirmationReason.trim()) {
+      setError('Enter a reason for this role change.')
+      return
+    }
+
+    const reason = confirmationReason.trim()
     setBusyId(account.id)
     setError('')
     setMessage('')
     try {
       await changeSuperAdminAccountRole(account.id, { role, action, reason })
       setMessage(`Role ${action}ed: ${role}`)
+      setRoleConfirmation(null)
+      setConfirmationText('')
+      setConfirmationReason('')
       await loadAccounts(undefined, search)
     } catch (requestError) {
       setError(requestError.message)
@@ -202,11 +234,11 @@ const SuperAdminPage = () => {
                       {roles.map((role) => (
                         <span key={role} className="flex gap-1">
                           {account.roles.includes(role) ? (
-                            <button type="button" disabled={busyId === account.id} onClick={() => changeRole(account, role, 'revoke')} className="rounded-lg bg-zinc-100 px-2 py-1 text-xs hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-900">
+                            <button type="button" disabled={busyId === account.id} onClick={() => openRoleConfirmation(account, role, 'revoke')} className="rounded-lg bg-zinc-100 px-2 py-1 text-xs hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-900">
                               Revoke {role}
                             </button>
                           ) : (
-                            <button type="button" disabled={busyId === account.id} onClick={() => changeRole(account, role, 'grant')} className="rounded-lg bg-rose-50 px-2 py-1 text-xs text-rose-700 hover:bg-rose-100 disabled:opacity-50 dark:bg-rose-950 dark:text-rose-300">
+                            <button type="button" disabled={busyId === account.id} onClick={() => openRoleConfirmation(account, role, 'grant')} className="rounded-lg bg-rose-50 px-2 py-1 text-xs text-rose-700 hover:bg-rose-100 disabled:opacity-50 dark:bg-rose-950 dark:text-rose-300">
                               Grant {role}
                             </button>
                           )}
@@ -242,6 +274,79 @@ const SuperAdminPage = () => {
           )}
         </div>
       </section>
+
+      {roleConfirmation && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="role-confirmation-title"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !busyId) setRoleConfirmation(null)
+          }}
+        >
+          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl dark:bg-zinc-950">
+            <p className="text-sm font-medium text-rose-600">
+              {roleConfirmation.action === 'grant' ? 'Grant access' : 'Remove access'}
+            </p>
+            <h2 id="role-confirmation-title" className="mt-1 text-xl font-bold">
+              Confirm role change
+            </h2>
+            <p className="mt-2 text-sm text-zinc-500">
+              Account: {roleConfirmation.account.email || roleConfirmation.account.displayName || roleConfirmation.account.id}
+            </p>
+
+            <div className="mt-5 space-y-4">
+              <label className="block space-y-1.5">
+                <span className="text-sm font-medium">
+                  Type: {getRoleConfirmationText(roleConfirmation.account, roleConfirmation.role, roleConfirmation.action)}
+                </span>
+                <input
+                  value={confirmationText}
+                  onChange={(event) => setConfirmationText(event.target.value)}
+                  autoComplete="off"
+                  placeholder={getRoleConfirmationText(roleConfirmation.account, roleConfirmation.role, roleConfirmation.action)}
+                  className="w-full rounded-xl bg-zinc-100 px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-zinc-900"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-sm font-medium">Reason</span>
+                <textarea
+                  value={confirmationReason}
+                  onChange={(event) => setConfirmationReason(event.target.value)}
+                  rows={3}
+                  maxLength={500}
+                  placeholder="Explain why this access is being changed"
+                  className="w-full resize-y rounded-xl bg-zinc-100 px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-zinc-900"
+                />
+                <span className="text-xs text-zinc-500">{confirmationReason.length}/500</span>
+              </label>
+
+              {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRoleConfirmation(null)}
+                  disabled={busyId === roleConfirmation.account.id}
+                  className="rounded-xl px-4 py-2.5 text-sm font-medium text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={changeRole}
+                  disabled={busyId === roleConfirmation.account.id}
+                  className="rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-600 disabled:opacity-50"
+                >
+                  {busyId === roleConfirmation.account.id ? 'Saving…' : 'Confirm change'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   )
 }

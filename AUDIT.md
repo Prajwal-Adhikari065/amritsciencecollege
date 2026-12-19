@@ -566,6 +566,15 @@ recorded below.
 - The live migration and one-time owner bootstrap still require Supabase
   execution before the panel can display or manage accounts.
 
+## Role-change confirmation hardening
+
+- Grant and revoke role buttons now open an explicit confirmation dialog.
+- The owner must type the exact sentence, for example
+  `Grant Staff` or `Revoke Verification Reviewer`.
+- A reason is required and limited to 500 characters.
+- The dialog can be canceled; no role mutation occurs before exact confirmation
+  and reason validation pass.
+
 ## Password recovery fix
 
 - Password-reset emails now redirect to `/reset-password` instead of `/login`.

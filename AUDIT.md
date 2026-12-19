@@ -575,6 +575,14 @@ recorded below.
 - The dialog can be canceled; no role mutation occurs before exact confirmation
   and reason validation pass.
 
+## Password reset and admin navigation fixes
+
+- Password reset now invokes Supabase recovery from the server's authenticated
+  admin client rather than the current user's user-scoped client.
+- Provider reset failures are logged server-side and returned to the owner with
+  the provider message when available.
+- The Super Admin header now includes a direct `Return to app` link.
+
 ## Password recovery fix
 
 - Password-reset emails now redirect to `/reset-password` instead of `/login`.

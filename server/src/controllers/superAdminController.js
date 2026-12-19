@@ -243,11 +243,17 @@ exports.sendManagedAccountPasswordReset = async (req, res) => {
       || ''
     ).trim()
       .replace(/\/$/, '');
-    const { error: resetError } = await req.supabaseUserClient.auth.resetPasswordForEmail(
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(
       authResult.user.email,
       appUrl ? { redirectTo: `${appUrl}/reset-password` } : undefined
     );
-    if (resetError) throw resetError;
+    if (resetError) {
+      console.error('Supabase password reset email failed', {
+        status: resetError.status,
+        message: resetError.message,
+      });
+      throw resetError;
+    }
 
     await recordAction(
       supabase,
@@ -259,6 +265,10 @@ exports.sendManagedAccountPasswordReset = async (req, res) => {
     return res.json({ success: true, data: { userId, resetSent: true } });
   } catch (error) {
     console.error('Unable to send password reset', error);
-    return sendError(res, 503, 'Password reset email could not be sent');
+    return sendError(
+      res,
+      503,
+      error?.message || 'Password reset email could not be sent'
+    );
   }
 };

@@ -156,6 +156,9 @@ const SuperAdminPage = () => {
           <h1 className="mt-1 text-3xl font-bold">Super Admin</h1>
         </div>
         <div className="flex gap-2">
+          <Link to="/" className="rounded-xl bg-rose-500 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-600">
+            Return to app
+          </Link>
           <Link to="/admin/verification" className="rounded-xl bg-zinc-100 px-4 py-2 text-sm font-medium dark:bg-zinc-900">
             Verify students
           </Link>
